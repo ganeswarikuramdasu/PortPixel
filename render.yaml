@@ -3,7 +3,7 @@ envVars:
     value: 3.12.3
   - key: DATABASE_URL
     sync: false
-  - key: OPENAI_API_KEY
+  - key: GEMINI_API_KEY
     sync: false
   - key: AI_MODEL
     sync: false
