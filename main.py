@@ -401,21 +401,22 @@ def render(b:Site):
  def add_section(title,body_html,wide=False):
   sid=slug_id(title,used_ids)
   sections.append((sid,title,f'<section id="{sid}" class="site-section{" wide" if wide else ""}"><div class="sec-head"><h2>{esc(title)}</h2></div>{body_html}</section>'))
+ candidates={}
  if personal:
   info_cards=''.join(f'<div class="info-item"><span class="info-label">{esc(k.replace("_"," ").title())}</span><span class="info-val">{esc(v)}</span></div>' for k,v in personal.items())
-  add_section('Details',f'<div class="info-grid">{info_cards}</div>')
- for k in b.sections:
-  if k not in ['about','skills','projects','experience','education']:continue
+  candidates['details']=('Details',f'<div class="info-grid">{info_cards}</div>',False)
+ for k in ('about','skills','projects','experience','education','contact'):
   v=getattr(b,k).strip()
   if not v:continue
   if k=='skills' and chips_from_text(v):
-   add_section('Skills',chips_from_text(v))
+   candidates[k]=('Skills',chips_from_text(v),False)
   elif k in ('projects','experience','education') and len(v.splitlines())>=2:
    cards=''.join(f'<div class="card"><p class="card-line">{esc(line)}</p></div>' for line in v.splitlines() if line.strip())
-   add_section(k.title(),f'<div class="cards">{cards}</div>',wide=True)
+   candidates[k]=(k.title(),f'<div class="cards">{cards}</div>',True)
   else:
-   add_section(k.title(),'<div class="prose">'+''.join(f'<p>{esc(line)}</p>' for line in v.splitlines() if line.strip())+'</div>')
- for block in b.blocks:
+   candidates[k]=(k.title(),'<div class="prose">'+''.join(f'<p>{esc(line)}</p>' for line in v.splitlines() if line.strip())+'</div>',False)
+ block_keys=[]
+ for idx,block in enumerate(b.blocks):
   if block.hidden:continue
   entries=[]
   for entry in block.entries:
@@ -432,31 +433,49 @@ def render(b:Site):
    entries.append('<article class="card entry"><h3>'+esc(entry.title)+'</h3>'+field_html+links_wrap+'</article>')
   if entries:
    is_single_col=block.title.lower() in ('experience','education','research','volunteering')
-   add_section(block.title,f'<div class="cards{" stack" if is_single_col else ""}">{"".join(entries)}</div>',wide=True)
- if 'contact' in b.sections and b.contact.strip():
-  add_section('Contact','<div class="prose">'+''.join(f'<p>{esc(line)}</p>' for line in b.contact.splitlines() if line.strip())+'</div>')
- nav_links=''.join(f'<a href="#{sid}">{esc(title)}</a>' for sid,title,_ in sections)
+   bk=f'block:{idx}'
+   block_keys.append(bk)
+   candidates[bk]=(block.title,f'<div class="cards{" stack" if is_single_col else ""}">{"".join(entries)}</div>',True)
+ has_explicit_order=any(s=='details' or s.startswith('block:') for s in b.sections)
+ emitted=set()
+ def emit(tok):
+  if tok in candidates and tok not in emitted:
+   add_section(*candidates[tok]);emitted.add(tok)
+ if has_explicit_order:
+  for tok in b.sections:emit(tok)
+ else:
+  emit('details')
+  if not block_keys:
+   for tok in b.sections:emit(tok)
+  else:
+   for tok in b.sections:
+    if tok!='contact':emit(tok)
+   for bk in block_keys:emit(bk)
+   if 'contact' in b.sections:emit('contact')
+ contact_sid=next((sid for sid,title,_ in sections if sid=='sec-contact' or title.strip().lower()=='contact'),None)
+ nav_links=''.join(f'<a href="#{sid}">{esc(title)}</a>' for sid,title,_ in sections if sid!=contact_sid and not (contact_sid and title.strip().lower()=='contact'))
  body_sections=''.join(sec_html for _,_,sec_html in sections)
  brand_name=esc(b.name.strip() or b.title.strip() or 'Portfolio')
- cta_nav=(f'<a class="nav-cta" href="#sec-contact">Contact</a>' if any(s[0]=='sec-contact' for s in sections) else (f'<a class="nav-cta" href="{esc(resume)}" download="resume.pdf" target="_blank" rel="noopener noreferrer">Resume</a>' if (safe_url(resume) or media(resume,'application/pdf')) else ''))
+ cta_nav=(f'<a class="nav-cta" href="#{contact_sid}">Contact</a>' if contact_sid else (f'<a class="nav-cta" href="{esc(resume)}" download="resume.pdf" target="_blank" rel="noopener noreferrer">Resume</a>' if (safe_url(resume) or media(resume,'application/pdf')) else ''))
  top_nav=f'<nav class="site-nav" aria-label="Section navigation"><div class="nav-inner"><a class="nav-brand" href="#top">{brand_name}</a><div class="nav-links">{nav_links}{cta_nav}</div></div></nav>'
  explore_btn=f'<a class="btn-ghost" href="#{sections[0][0]}">Explore work ↓</a>' if sections else ''
  hero_actions=f'<div class="hero-actions">{actions}{explore_btn}</div>' if (actions or explore_btn) else ''
  hero_content=f'<div class="hero-grid"><div class="hero-main">{f"<div class=\"meta-row\">{badges}</div>" if badges else ""}<h1>{esc(b.name or b.title)}</h1>{f"<p class=\"role\">{esc(b.role)}</p>" if b.role.strip() else ""}{lead}{hero_actions}{social}</div>{portrait}</div>'
  return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(b.title)}</title><meta name="description" content="{esc(b.about[:160])}"><style>
 *{{box-sizing:border-box}}
-html{{scroll-behavior:smooth}}
-body{{margin:0;background:{t['bg']};color:{t['fg']};font:16px/1.68 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}}
+html{{scroll-behavior:smooth;width:100%;min-height:100%}}
+body{{margin:0;width:100%;min-height:100vh;display:flex;flex-direction:column;background:{t['bg']};color:{t['fg']};font:16px/1.68 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}}
 a{{color:{accent};text-decoration-thickness:1.5px;text-underline-offset:3px}}
-.site-nav{{position:sticky;top:0;z-index:30;background:color-mix(in srgb,{t['bg']} 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid color-mix(in srgb,{t['fg']} 14%,transparent)}}
-.nav-inner{{max-width:1140px;margin:auto;padding:12px 5%;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}}
+.site-nav{{position:sticky;top:0;z-index:30;width:100%;background:color-mix(in srgb,{t['bg']} 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid color-mix(in srgb,{t['fg']} 14%,transparent)}}
+.nav-inner{{width:100%;max-width:none;margin:0;padding:12px clamp(20px,4vw,56px);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}}
 .nav-brand{{font-weight:800;font-size:17px;letter-spacing:-.02em;color:{t['fg']};text-decoration:none;white-space:nowrap}}
 .nav-links{{display:flex;align-items:center;gap:6px;flex-wrap:wrap}}
 .nav-links a{{color:{t['fg']};opacity:.82;text-decoration:none;font-size:14px;font-weight:600;padding:6px 11px;border-radius:8px;transition:opacity .15s,background .15s}}
 .nav-links a:hover{{opacity:1;background:color-mix(in srgb,{accent} 16%,transparent);color:{accent}}}
 .nav-links a.nav-cta{{opacity:1;background:{accent};color:{t['bg']};padding:7px 14px}}
 .nav-links a.nav-cta:hover{{filter:brightness(1.1);background:{accent};color:{t['bg']}}}
-main{{max-width:1140px;margin:auto;padding:0 5% 64px}}
+main{{width:100%;max-width:none;flex:1;display:flex;flex-direction:column;margin:0;padding:0 clamp(20px,4vw,56px) 36px}}
+.site-shell{{width:100%;flex:1}}
 .site-hero{{padding:clamp(44px,7vw,92px) 0 clamp(36px,5vw,64px);border-bottom:1px solid color-mix(in srgb,{t['fg']} 14%,transparent);position:relative}}
 .hero-grid{{display:flex;align-items:center;justify-content:space-between;gap:36px;flex-wrap:wrap-reverse}}
 .hero-main{{flex:1;min-width:260px}}
@@ -500,11 +519,12 @@ h1{{font-size:clamp(38px,6.8vw,82px);line-height:1.02;margin:0;letter-spacing:-.
 .info-item{{padding:14px 16px;border-radius:12px;background:color-mix(in srgb,{t['fg']} 4%,{t['bg']});border:1px solid color-mix(in srgb,{t['fg']} 12%,transparent)}}
 .info-label{{display:block;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:{accent};margin-bottom:4px}}
 .info-val{{font-weight:600}}
-footer{{padding:28px 0 12px;border-top:1px solid color-mix(in srgb,{t['fg']} 14%,transparent);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:14px;opacity:.78}}
+footer{{width:100%;margin-top:auto;padding:28px 0 12px;border-top:1px solid color-mix(in srgb,{t['fg']} 14%,transparent);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:14px;opacity:.78}}
 .Bento article.site-article{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding-top:28px}}
 .Bento .site-section{{border:1px solid color-mix(in srgb,{accent} 35%,transparent);border-radius:20px;padding:24px;background:color-mix(in srgb,{t['fg']} 3%,{t['bg']})}}
 .Bento .site-section.wide{{grid-column:1/-1}}
-.Minimal main{{max-width:820px}}
+.Minimal main{{max-width:none;padding-inline:clamp(24px,6vw,96px)}}
+.Minimal .nav-inner{{padding-inline:clamp(24px,6vw,96px)}}
 .Minimal h1{{font-size:clamp(34px,5vw,56px)}}
 .Sidebar .site-shell{{display:grid;grid-template-columns:minmax(250px,310px) minmax(0,1fr);gap:44px;align-items:start;padding-top:32px}}
 .Sidebar .site-hero{{position:sticky;top:86px;padding:24px;border:1px solid color-mix(in srgb,{t['fg']} 13%,transparent);border-radius:18px;background:color-mix(in srgb,{t['fg']} 3%,{t['bg']})}}

@@ -783,13 +783,13 @@ body[data-mode=workspace] main {
 /* Editor & Previews */
 .editor {
   display: grid;
-  grid-template-columns: minmax(260px, 355px) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, 400px) minmax(0, 1fr);
   gap: 20px;
 }
 
 .editor > .panel {
   margin: 0;
-  max-height: 76vh;
+  max-height: 82vh;
   overflow: auto;
 }
 
@@ -799,11 +799,16 @@ body[data-mode=workspace] main {
 
 iframe {
   width: 100%;
-  height: 70vh;
+  height: 76vh;
   border: 1px solid #384182;
   background: #ffffff;
   border-radius: 8px;
   display: block;
+}
+
+#preview {
+  height: calc(100vh - 190px);
+  min-height: 560px;
 }
 
 .previews iframe,
@@ -1061,6 +1066,108 @@ button:disabled {
 
 .block .toolbar {
   flex-wrap: wrap;
+}
+
+.secorder-panel {
+  margin: 16px 0;
+  border-left: 3px solid var(--emerald);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.08), rgba(10, 12, 29, 0.98) 45%);
+}
+
+.secorder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.secorder-head h3 {
+  margin: 0 0 2px;
+  font-size: 16px;
+}
+
+.secorder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.secorder-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #050712;
+  border: 1px solid #262c59;
+  transition: border-color 0.15s ease, opacity 0.15s ease, background 0.15s ease;
+}
+
+.secorder-item:hover {
+  border-color: var(--cyan);
+}
+
+.secorder-item.is-hidden {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.secorder-item.dragging {
+  opacity: 0.45;
+  border-color: var(--violet);
+}
+
+.secorder-item.dragover {
+  border-color: var(--cyan);
+  background: rgba(34, 211, 238, 0.12);
+}
+
+.draghandle {
+  cursor: grab;
+  color: #7c88c4;
+  font-weight: 800;
+  letter-spacing: -1px;
+  user-select: none;
+  padding: 2px 4px;
+}
+
+.secorder-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.secorder-name strong {
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.secorder-name small {
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.secorder-btns {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.secorder-btns button {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.secorder-btns button:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
 }
 
 #savestate {
