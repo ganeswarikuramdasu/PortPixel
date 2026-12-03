@@ -14,10 +14,6 @@
     {
       "source": "/p/:path*",
       "destination": "https://portpixel-api.onrender.com/p/:path*"
-    },
-    {
-      "source": "/static/:path*",
-      "destination": "https://portpixel-api.onrender.com/static/:path*"
     }
   ]
 }
