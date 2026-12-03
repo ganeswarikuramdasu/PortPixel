@@ -729,6 +729,10 @@ def _gemini_post(url,payload,key):
  req=urllib.request.Request(url,data=json.dumps(payload).encode('utf-8'),headers={'x-goog-api-key':key,'Content-Type':'application/json','User-Agent':'PortPixel/1.0'},method='POST')
  with urllib.request.urlopen(req,timeout=60) as r:
   return json.load(r)
+_AI_QUOTA_MSG="Today's AI API key usage limit is completed. You can continue using PortPixel without AI via Create Portfolio (Master Profile), Templates (no AI), or manual editing."
+def _is_quota_err(code,details=''):
+ d=(details or '').lower()
+ return code==429 or any(k in d for k in ('resource_exhausted','insufficient_quota','quota','rate limit','rate_limit','daily limit','exceeded your current quota'))
 def _call_gemini(parts_list,key,structured=False):
  configured=_env('GEMINI_MODEL') or _env('AI_MODEL')
  if configured and configured.startswith('gpt-'):configured=''
@@ -771,10 +775,10 @@ def _call_gemini(parts_list,key,structured=False):
    raise HTTPException(502,'The Google Cloud API for this GEMINI_API_KEY is disabled (see portpixel.log for the activation link), or use a Google AI Studio key (AIza...) in .env.')
   if 'BILLING_DISABLED' in details:
    raise HTTPException(502,'This Gemini key requires billing enabled on its Google Cloud project, or use a free Google AI Studio key in .env.')
+  if _is_quota_err(code,details):
+   raise HTTPException(429,_AI_QUOTA_MSG)
   if code in (400,401,403):
    raise HTTPException(502,'Gemini rejected GEMINI_API_KEY. Use a valid Google AI Studio key (AIza...) or an enabled Vertex AI Express key in .env.')
-  if code==429:
-   raise HTTPException(429,'Gemini API quota/rate limit reached. Please wait and try again.')
   raise HTTPException(502,f'Gemini request failed (HTTP {code}).')
  try:
   parts=res['candidates'][0]['content']['parts']
@@ -805,6 +809,12 @@ def _run_ai(b:Prompt,structured=False):
  payload={'model':_env('AI_MODEL','gpt-4o-mini') or 'gpt-4o-mini','messages':[{'role':'system','content':_AI_SYSTEM},{'role':'user','content':text_only}],'response_format':{'type':'json_object'}}
  try:
   req=urllib.request.Request('https://api.openai.com/v1/chat/completions',data=json.dumps(payload).encode(),headers={'Authorization':'Bearer '+openai_key,'Content-Type':'application/json','User-Agent':'PortPixel/1.0'});res=json.load(urllib.request.urlopen(req,timeout=60));return _parse_ai_site(res['choices'][0]['message']['content'],structured=structured)
+ except urllib.error.HTTPError as exc:
+  details=exc.read().decode('utf-8',errors='replace')
+  log.error('OPENAI HTTP ERROR %s: %s',exc.code,details[:1000])
+  if _is_quota_err(exc.code,details):
+   raise HTTPException(429,_AI_QUOTA_MSG) from exc
+  raise HTTPException(502,'AI provider request failed') from exc
  except Exception as exc:
   print('AI PROVIDER ERROR:', repr(exc), flush=True)
   log.error('OPENAI ERROR: %r',exc)
