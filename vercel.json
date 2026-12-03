@@ -2,15 +2,22 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "functions": {
-    "api/index.py": {
-      "includeFiles": "static/**"
-    }
-  },
   "rewrites": [
     {
-      "source": "/(.*)",
-      "destination": "/api/index"
+      "source": "/api/:path*",
+      "destination": "https://portpixel-api.onrender.com/api/:path*"
+    },
+    {
+      "source": "/demo/:path*",
+      "destination": "https://portpixel-api.onrender.com/demo/:path*"
+    },
+    {
+      "source": "/p/:path*",
+      "destination": "https://portpixel-api.onrender.com/p/:path*"
+    },
+    {
+      "source": "/static/:path*",
+      "destination": "https://portpixel-api.onrender.com/static/:path*"
     }
   ]
 }
