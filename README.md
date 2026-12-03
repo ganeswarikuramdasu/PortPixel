@@ -123,6 +123,28 @@ PortPixel aims to:
 - Help students and professionals showcase their abilities.
 - Make portfolio building accessible without requiring extensive coding or design knowledge.
 
+## 🚀 Deployment
+
+### Render
+- Includes `render.yaml` and `Procfile` for Render deployment.
+- **Build command:** `pip install -r requirements.txt`
+- **Start command:** `uvicorn main:app --host 0.0.0.0 --port $PORT`
+- Set environment variables in Render:
+  - `DATABASE_URL` - recommended managed Postgres URL for persistent data
+  - `PUBLIC_BASE_URL` - your public HTTPS Render URL (used for email verification links)
+  - `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` - for email verification
+  - `OPENAI_API_KEY`, `AI_MODEL` - optional AI features
+- SQLite without a persistent disk is ephemeral on Render. Use Postgres for production.
+
+### Vercel
+- Includes `vercel.json` and `api/index.py` for Vercel Python deployment.
+- Set environment variables in Vercel:
+  - `DATABASE_URL` - recommended external managed Postgres URL
+  - `PUBLIC_BASE_URL` - your public HTTPS Vercel URL
+  - `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` - for email verification
+  - `OPENAI_API_KEY`, `AI_MODEL` - optional AI features
+- Vercel serverless filesystem is ephemeral/read-only. Do not rely on default local SQLite for persistent data; configure `DATABASE_URL`.
+
 ## 🔮 Future Enhancements
 
 - AI-powered portfolio generation.

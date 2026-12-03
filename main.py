@@ -11,13 +11,20 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import create_engine, text
 from pathlib import Path
-ROOT=Path(__file__).parent
+ROOT=Path(__file__).resolve().parent
 log=logging.getLogger('portpixel')
 if not log.handlers:
  log.setLevel(logging.INFO)
- _fh=RotatingFileHandler(ROOT/'portpixel.log',maxBytes=1024*1024,backupCount=2,encoding='utf-8')
- _fh.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(message)s'))
- log.addHandler(_fh)
+ _fmt=logging.Formatter('%(asctime)s %(levelname)s %(message)s')
+ _sh=logging.StreamHandler()
+ _sh.setFormatter(_fmt)
+ log.addHandler(_sh)
+ try:
+  _fh=RotatingFileHandler(ROOT/'portpixel.log',maxBytes=1024*1024,backupCount=2,encoding='utf-8')
+  _fh.setFormatter(_fmt)
+  log.addHandler(_fh)
+ except Exception:
+  pass
 def _strip_quotes(v):
  s=v.strip()
  return s[1:-1].strip() if len(s)>=2 and s[0]==s[-1] and s[0] in ('"',"'") else s
@@ -38,7 +45,13 @@ def _env(name,default=''):
  _load_dotenv()
  v=os.getenv(name)
  return _strip_quotes(v) if v is not None else default
-engine=create_engine(_env('DATABASE_URL','sqlite:///'+str(ROOT/'portpixel.db')))
+_default_db = Path(os.getenv('DATABASE_PATH') or ('/tmp/portpixel.db' if os.getenv('VERCEL') else str(ROOT / 'portpixel.db')))
+if not os.getenv('DATABASE_URL'):
+    try:
+        _default_db.parent.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        _default_db = Path('/tmp/portpixel.db')
+engine=create_engine(_env('DATABASE_URL','sqlite:///'+str(_default_db)))
 app=FastAPI(title='PortPixel')
 with engine.begin() as c:
  for sql in ['CREATE TABLE IF NOT EXISTS users (email VARCHAR(255) PRIMARY KEY, password TEXT NOT NULL)', 'CREATE TABLE IF NOT EXISTS sessions (token VARCHAR(128) PRIMARY KEY, email VARCHAR(255), expires VARCHAR(64))','CREATE TABLE IF NOT EXISTS sites (id VARCHAR(64) PRIMARY KEY, owner VARCHAR(255), slug VARCHAR(128) UNIQUE, data TEXT, published TEXT, views INTEGER DEFAULT 0)','CREATE TABLE IF NOT EXISTS revisions (id VARCHAR(64) PRIMARY KEY, site VARCHAR(64), data TEXT, created VARCHAR(64))','CREATE TABLE IF NOT EXISTS email_checks (email VARCHAR(255) PRIMARY KEY, digest TEXT, expires VARCHAR(64), sent VARCHAR(64), verified INTEGER DEFAULT 0)','CREATE TABLE IF NOT EXISTS pending_registrations (email VARCHAR(255) PRIMARY KEY, password TEXT NOT NULL, digest TEXT, expires VARCHAR(64), sent VARCHAR(64))']:
