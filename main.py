@@ -233,7 +233,7 @@ def verify_email(token:str=''):
  t=token.strip()
  if not t:
   log.warning('verify_email missing token')
-  return HTMLResponse('<h1>Invalid or expired verification link.</h1><a href="/">Return to PortPixel</a>',status_code=400)
+  return HTMLResponse('<h1>Invalid or expired verification link.</h1><a href="https://portpixel-static.vercel.app/">Return to PortPixel</a>',status_code=400)
  d=hashlib.sha256(t.encode()).hexdigest();now=datetime.now(timezone.utc).isoformat(timespec='microseconds')
  with engine.begin() as c:
   pending_row=c.execute(text('SELECT email,password,expires,sent FROM pending_registrations WHERE digest=:d AND expires>:n'),{'d':d,'n':now}).mappings().first()
@@ -242,7 +242,7 @@ def verify_email(token:str=''):
    c.execute(text('INSERT INTO email_checks (email,digest,expires,sent,verified) VALUES (:e,:d,:x,:s,1) ON CONFLICT (email) DO UPDATE SET digest=:d,expires=:x,sent=:s,verified=1'),{'e':pending_row['email'],'d':d,'x':pending_row['expires'],'s':pending_row['sent']})
    c.execute(text('DELETE FROM pending_registrations WHERE email=:e'),{'e':pending_row['email']})
    log.info('verify_email created and verified account for %s', pending_row['email'])
-   return HTMLResponse('<h1>Email verified. Your account is now created and you can sign in.</h1><a href="/?verified=1">Return to PortPixel</a>',status_code=200)
+   return HTMLResponse('<h1>Email verified. Your account is now created and you can sign in.</h1><a href="https://portpixel-static.vercel.app/?verified=1">Return to PortPixel</a>',status_code=200)
   r=c.execute(text('UPDATE email_checks SET verified=1 WHERE digest=:d AND expires>:n AND verified=0'),{'d':d,'n':now})
   ok=r.rowcount==1
   already=False
@@ -258,7 +258,7 @@ def verify_email(token:str=''):
  else:
   log.warning('verify_email invalid or expired token')
   msg='Invalid or expired verification link.'
- return HTMLResponse('<h1>'+msg+'</h1><a href="/?verified=1">Return to PortPixel</a>' if (ok or already) else '<h1>'+msg+'</h1><a href="/">Return to PortPixel</a>',status_code=200 if (ok or already) else 400)
+ return HTMLResponse('<h1>'+msg+'</h1><a href="https://portpixel-static.vercel.app/?verified=1">Return to PortPixel</a>' if (ok or already) else '<h1>'+msg+'</h1><a href="https://portpixel-static.vercel.app/">Return to PortPixel</a>',status_code=200 if (ok or already) else 400)
 @app.post('/api/auth/{mode}')
 def auth(mode:str,b:Credentials):
  e=b.email.strip().lower()
